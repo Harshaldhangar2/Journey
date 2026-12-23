@@ -1,0 +1,1775 @@
+<!DOCTYPE html>
+<html lang="en" class="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Cloud-Native Java & AI Stack Tracker</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <script>
+    tailwind.config = {
+      darkMode: 'class',
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['Inter', 'system-ui', 'sans-serif'],
+            mono: ['JetBrains Mono', 'monospace'],
+          },
+          colors: {
+            surface: {
+              950: '#09090b',
+              900: '#101014',
+              850: '#16161c',
+              800: '#1e1e26',
+              700: '#2a2a35'
+            }
+          }
+        }
+      }
+    };
+  </script>
+  <style>
+    /* Custom scrollbar & subtle Linear-inspired visual polish */
+    ::-webkit-scrollbar { width: 6px; height: 6px; }
+    ::-webkit-scrollbar-track { background: transparent; }
+    ::-webkit-scrollbar-thumb { background: rgba(113, 113, 122, 0.35); border-radius: 9999px; }
+    ::-webkit-scrollbar-thumb:hover { background: rgba(113, 113, 122, 0.6); }
+    .glass-card {
+      backdrop-filter: blur(12px);
+      -webkit-backdrop-filter: blur(12px);
+    }
+    input[type="checkbox"] {
+      accent-color: #10b981;
+    }
+  </style>
+</head>
+<body class="bg-zinc-50 text-zinc-900 dark:bg-surface-950 dark:text-zinc-100 font-sans antialiased min-h-screen transition-colors duration-200 selection:bg-indigo-500/30">
+
+  <!-- Toast Notification Banner (No alert() or confirm()) -->
+  <div id="toast" class="fixed bottom-5 right-5 z-50 hidden transform transition-all duration-300 translate-y-2 opacity-0">
+    <div class="flex items-center gap-3 px-4 py-3 rounded-xl shadow-2xl border border-zinc-200 dark:border-zinc-800 bg-white dark:bg-surface-850 text-sm font-medium">
+      <span id="toast-dot" class="w-2.5 h-2.5 rounded-full bg-emerald-500"></span>
+      <span id="toast-msg">Progress saved</span>
+    </div>
+  </div>
+
+  <!-- Confirmation Modal for Reset -->
+  <div id="reset-modal" class="fixed inset-0 z-50 hidden items-center justify-center bg-black/60 backdrop-blur-sm p-4">
+    <div class="w-full max-w-md rounded-2xl border border-zinc-200 dark:border-zinc-800 bg-white dark:bg-surface-900 p-6 shadow-2xl">
+      <h3 class="text-lg font-semibold text-zinc-900 dark:text-white">Reset All Tracker Progress?</h3>
+      <p class="mt-2 text-sm text-zinc-600 dark:text-zinc-400">
+        This will clear all checked DSA problems, Pre-Dec 31 Sprint milestones, Sunday deliverables, GitHub repo links, notes, and focus timer sessions from your browser. Consider exporting a JSON backup first.
+      </p>
+      <div class="mt-6 flex items-center justify-end gap-3">
+        <button id="cancel-reset-btn" class="px-4 py-2 rounded-xl text-sm font-medium border border-zinc-300 dark:border-zinc-700 hover:bg-zinc-100 dark:hover:bg-surface-800 transition">
+          Cancel
+        </button>
+        <button id="confirm-reset-btn" class="px-4 py-2 rounded-xl text-sm font-medium bg-rose-600 hover:bg-rose-500 text-white shadow-sm transition">
+          Yes, Reset Everything
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Top Sticky Navigation Header -->
+  <header class="sticky top-0 z-40 border-b border-zinc-200/80 dark:border-zinc-800/80 bg-white/85 dark:bg-surface-950/85 glass-card">
+    <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+      <div class="flex flex-wrap items-center justify-between gap-3 py-3.5">
+        <!-- Brand & Stack Title -->
+        <div class="flex items-center gap-3">
+          <div class="w-9 h-9 rounded-xl bg-gradient-to-br from-indigo-500 via-purple-500 to-emerald-500 flex items-center justify-center text-white font-mono font-bold text-sm shadow-md">
+            J25
+          </div>
+          <div>
+            <div class="flex items-center gap-2">
+              <h1 class="text-base sm:text-lg font-bold tracking-tight text-zinc-900 dark:text-white">
+                Cloud-Native Java &amp; AI Stack Tracker
+              </h1>
+              <span class="hidden md:inline-flex items-center px-2 py-0.5 rounded-md text-[11px] font-mono font-medium bg-indigo-500/10 text-indigo-600 dark:text-indigo-400 border border-indigo-500/20">
+                Java 25 • Boot 4.2 • AI 2.1
+              </span>
+            </div>
+            <p class="text-xs text-zinc-500 dark:text-zinc-400">
+              AI-Enabled Java Backend Execution OS • 6-Month Mastery + Pre-Dec 31 Sprint
+            </p>
+          </div>
+        </div>
+
+        <!-- Global Controls: Streak, Export, Import, Reset, Theme -->
+        <div class="flex items-center gap-2 flex-wrap">
+          <div class="flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-amber-500/10 border border-amber-500/20 text-amber-600 dark:text-amber-400 text-xs font-mono font-semibold" title="Daily execution streak">
+            <span>🔥</span>
+            <span id="header-streak">1d streak</span>
+          </div>
+
+          <button id="export-btn" class="px-3 py-1.5 rounded-xl text-xs font-medium border border-zinc-200 dark:border-zinc-800 bg-zinc-100/70 dark:bg-surface-900 hover:bg-zinc-200/70 dark:hover:bg-surface-800 transition flex items-center gap-1.5" title="Download backup JSON">
+            <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4"/></svg>
+            <span class="hidden sm:inline">Export</span>
+          </button>
+
+          <label class="cursor-pointer px-3 py-1.5 rounded-xl text-xs font-medium border border-zinc-200 dark:border-zinc-800 bg-zinc-100/70 dark:bg-surface-900 hover:bg-zinc-200/70 dark:hover:bg-surface-800 transition flex items-center gap-1.5" title="Restore from JSON">
+            <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-8l-4-4m0 0L8 8m4-4v12"/></svg>
+            <span class="hidden sm:inline">Import</span>
+            <input type="file" id="import-input" accept=".json" class="hidden" />
+          </label>
+
+          <button id="open-reset-btn" class="px-3 py-1.5 rounded-xl text-xs font-medium border border-zinc-200 dark:border-zinc-800 text-rose-600 dark:text-rose-400 hover:bg-rose-500/10 transition" title="Reset progress">
+            Reset
+          </button>
+
+          <button id="theme-toggle" class="p-2 rounded-xl border border-zinc-200 dark:border-zinc-800 bg-zinc-100/70 dark:bg-surface-900 hover:bg-zinc-200/70 dark:hover:bg-surface-800 transition" aria-label="Toggle theme">
+            <svg id="icon-sun" class="w-4 h-4 hidden dark:block text-amber-400" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 3v1m0 16v1m9-9h-1M4 12H3m15.364 6.364l-.707-.707M6.343 6.343l-.707-.707m12.728 0l-.707.707M6.343 17.657l-.707.707M16 12a4 4 0 11-8 0 4 4 0 018 0z"/></svg>
+            <svg id="icon-moon" class="w-4 h-4 block dark:hidden text-zinc-700" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M20.354 15.354A9 9 0 018.646 3.646 9.003 9.003 0 0012 21a9.003 9.003 0 008.354-5.646z"/></svg>
+          </button>
+        </div>
+      </div>
+
+      <!-- Primary Navigation Tabs -->
+      <nav class="flex items-center gap-1.5 overflow-x-auto pb-2.5 no-scrollbar" aria-label="Tabs">
+        <button data-tab="overview" class="nav-tab px-3.5 py-2 rounded-xl text-xs sm:text-sm font-medium whitespace-nowrap transition flex items-center gap-2">
+          <span>📊</span> Command Center
+        </button>
+        <button data-tab="sprint" class="nav-tab px-3.5 py-2 rounded-xl text-xs sm:text-sm font-medium whitespace-nowrap transition flex items-center gap-2">
+          <span>⚡</span> Pre-Dec 31 Sprint
+          <span id="nav-sprint-badge" class="px-1.5 py-0.5 text-[10px] font-mono rounded-md bg-emerald-500/15 text-emerald-500">0/24</span>
+        </button>
+        <button data-tab="roadmap" class="nav-tab px-3.5 py-2 rounded-xl text-xs sm:text-sm font-medium whitespace-nowrap transition flex items-center gap-2">
+          <span>🗓️</span> 24-Week Master Roadmap
+          <span id="nav-roadmap-badge" class="px-1.5 py-0.5 text-[10px] font-mono rounded-md bg-indigo-500/15 text-indigo-400">0/24</span>
+        </button>
+        <button data-tab="capstone" class="nav-tab px-3.5 py-2 rounded-xl text-xs sm:text-sm font-medium whitespace-nowrap transition flex items-center gap-2">
+          <span>🏆</span> Flagship Capstone &amp; Top 1%
+        </button>
+      </nav>
+    </div>
+  </header>
+
+  <!-- Main Content Container -->
+  <main class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-6 sm:py-8">
+
+    <!-- ===================================================================== -->
+    <!-- VIEW 1: COMMAND CENTER (OVERVIEW DASHBOARD)                           -->
+    <!-- ===================================================================== -->
+    <section id="view-overview" class="space-y-6">
+      <!-- Top 4 KPI Cards -->
+      <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+        <!-- KPI 1: Overall Readiness -->
+        <div class="rounded-2xl border border-zinc-200 dark:border-zinc-800/90 bg-white dark:bg-surface-900 p-5 shadow-sm">
+          <div class="flex items-center justify-between">
+            <span class="text-xs font-medium uppercase tracking-wider text-zinc-500 dark:text-zinc-400">Overall Readiness</span>
+            <span class="px-2 py-0.5 rounded-md text-xs font-mono bg-indigo-500/10 text-indigo-500">SDE-1 / AI</span>
+          </div>
+          <div class="mt-3 flex items-baseline gap-2">
+            <span id="kpi-overall-pct" class="text-3xl font-bold font-mono tracking-tight">0%</span>
+            <span id="kpi-overall-sub" class="text-xs text-zinc-500 dark:text-zinc-400">0 / 0 tasks</span>
+          </div>
+          <div class="mt-4 w-full h-2 rounded-full bg-zinc-100 dark:bg-surface-800 overflow-hidden">
+            <div id="kpi-overall-bar" class="h-full bg-gradient-to-r from-indigo-500 to-emerald-500 rounded-full transition-all duration-500" style="width: 0%"></div>
+          </div>
+        </div>
+
+        <!-- KPI 2: DSA Problems Solved -->
+        <div class="rounded-2xl border border-zinc-200 dark:border-zinc-800/90 bg-white dark:bg-surface-900 p-5 shadow-sm">
+          <div class="flex items-center justify-between">
+            <span class="text-xs font-medium uppercase tracking-wider text-zinc-500 dark:text-zinc-400">DSA Problems Solved</span>
+            <span class="px-2 py-0.5 rounded-md text-xs font-mono bg-emerald-500/10 text-emerald-500">Java 25</span>
+          </div>
+          <div class="mt-3 flex items-baseline gap-2">
+            <span id="kpi-dsa-count" class="text-3xl font-bold font-mono tracking-tight">0</span>
+            <span id="kpi-dsa-total" class="text-xs text-zinc-500 dark:text-zinc-400">/ 260 curated</span>
+          </div>
+          <div class="mt-4 w-full h-2 rounded-full bg-zinc-100 dark:bg-surface-800 overflow-hidden">
+            <div id="kpi-dsa-bar" class="h-full bg-emerald-500 rounded-full transition-all duration-500" style="width: 0%"></div>
+          </div>
+        </div>
+
+        <!-- KPI 3: Sunday Deliverables Shipped -->
+        <div class="rounded-2xl border border-zinc-200 dark:border-zinc-800/90 bg-white dark:bg-surface-900 p-5 shadow-sm">
+          <div class="flex items-center justify-between">
+            <span class="text-xs font-medium uppercase tracking-wider text-zinc-500 dark:text-zinc-400">Sunday Deliverables</span>
+            <span class="px-2 py-0.5 rounded-md text-xs font-mono bg-purple-500/10 text-purple-400">GitHub Shipped</span>
+          </div>
+          <div class="mt-3 flex items-baseline gap-2">
+            <span id="kpi-deliverables-count" class="text-3xl font-bold font-mono tracking-tight">0</span>
+            <span class="text-xs text-zinc-500 dark:text-zinc-400">/ 24 weekly builds</span>
+          </div>
+          <div class="mt-4 w-full h-2 rounded-full bg-zinc-100 dark:bg-surface-800 overflow-hidden">
+            <div id="kpi-deliverables-bar" class="h-full bg-purple-500 rounded-full transition-all duration-500" style="width: 0%"></div>
+          </div>
+        </div>
+
+        <!-- KPI 4: Pre-Dec 31 Sprint -->
+        <div class="rounded-2xl border border-zinc-200 dark:border-zinc-800/90 bg-white dark:bg-surface-900 p-5 shadow-sm">
+          <div class="flex items-center justify-between">
+            <span class="text-xs font-medium uppercase tracking-wider text-zinc-500 dark:text-zinc-400">Pre-Dec 31 Sprint</span>
+            <span class="px-2 py-0.5 rounded-md text-xs font-mono bg-amber-500/10 text-amber-500">Dec 23–31</span>
+          </div>
+          <div class="mt-3 flex items-baseline gap-2">
+            <span id="kpi-sprint-count" class="text-3xl font-bold font-mono tracking-tight">0</span>
+            <span id="kpi-sprint-total" class="text-xs text-zinc-500 dark:text-zinc-400">/ 8 core milestones</span>
+          </div>
+          <div class="mt-4 w-full h-2 rounded-full bg-zinc-100 dark:bg-surface-800 overflow-hidden">
+            <div id="kpi-sprint-bar" class="h-full bg-amber-500 rounded-full transition-all duration-500" style="width: 0%"></div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Middle Grid: Tech Stack Mastery Matrix + Dual-Block Focus Timer -->
+      <div class="grid grid-cols-1 lg:grid-cols-3 gap-6">
+        <!-- Tech Stack Mastery Matrix (2 Columns on Desktop) -->
+        <div class="lg:col-span-2 rounded-2xl border border-zinc-200 dark:border-zinc-800/90 bg-white dark:bg-surface-900 p-6 shadow-sm">
+          <div class="flex flex-wrap items-center justify-between gap-2 mb-5">
+            <div>
+              <h2 class="text-base font-semibold text-zinc-900 dark:text-white">Tech Stack Mastery Matrix</h2>
+              <p class="text-xs text-zinc-500 dark:text-zinc-400">Live progress computed from your sprint, weekly engineering deliverables, and capstone items</p>
+            </div>
+            <span class="text-xs font-mono text-zinc-500 dark:text-zinc-400">6 Core Pillars</span>
+          </div>
+
+          <div id="pillar-matrix" class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+            <!-- Dynamically populated by JS -->
+          </div>
+        </div>
+
+        <!-- Dual-Block Study Timer -->
+        <div class="rounded-2xl border border-zinc-200 dark:border-zinc-800/90 bg-white dark:bg-surface-900 p-6 shadow-sm flex flex-col justify-between">
+          <div>
+            <div class="flex items-center justify-between">
+              <h2 class="text-base font-semibold text-zinc-900 dark:text-white">Dual-Block Focus Timer</h2>
+              <span class="text-xs font-mono px-2 py-0.5 rounded-md bg-emerald-500/10 text-emerald-500">Daily Protocol</span>
+            </div>
+            <p class="text-xs text-zinc-500 dark:text-zinc-400 mt-1">
+              Rule: Solve timed DSA first, then ship production Java/Spring/AWS code.
+            </p>
+
+            <!-- Mode Switcher -->
+            <div class="grid grid-cols-2 gap-2 mt-4 p-1 rounded-xl bg-zinc-100 dark:bg-surface-850 border border-zinc-200/60 dark:border-zinc-800">
+              <button id="timer-mode-dsa" class="py-2 px-3 rounded-lg text-xs font-semibold transition bg-white dark:bg-surface-700 text-zinc-900 dark:text-white shadow-sm">
+                🧠 90m DSA Block
+              </button>
+              <button id="timer-mode-build" class="py-2 px-3 rounded-lg text-xs font-semibold transition text-zinc-600 dark:text-zinc-400 hover:text-zinc-900 dark:hover:text-white">
+                🛠️ 120m Build Block
+              </button>
+            </div>
+
+            <!-- Digital Clock -->
+            <div class="my-6 text-center py-6 rounded-2xl bg-zinc-50 dark:bg-surface-950 border border-zinc-200/80 dark:border-zinc-800/80">
+              <div id="timer-display" class="text-4xl sm:text-5xl font-mono font-bold tracking-wider text-zinc-900 dark:text-white">
+                90:00
+              </div>
+              <p id="timer-label" class="text-xs font-mono text-indigo-500 mt-2">
+                MODE: TIMED DSA PROBLEM SOLVING
+              </p>
+            </div>
+
+            <!-- Timer Controls -->
+            <div class="grid grid-cols-3 gap-2">
+              <button id="timer-start-btn" class="py-2.5 px-3 rounded-xl text-xs font-semibold bg-emerald-600 hover:bg-emerald-500 text-white shadow-sm transition">
+                Start
+              </button>
+              <button id="timer-pause-btn" class="py-2.5 px-3 rounded-xl text-xs font-semibold border border-zinc-300 dark:border-zinc-700 hover:bg-zinc-100 dark:hover:bg-surface-800 transition">
+                Pause
+              </button>
+              <button id="timer-reset-btn" class="py-2.5 px-3 rounded-xl text-xs font-semibold border border-zinc-300 dark:border-zinc-700 hover:bg-zinc-100 dark:hover:bg-surface-800 transition">
+                Reset
+              </button>
+            </div>
+          </div>
+
+          <!-- Session Stats Footer -->
+          <div class="mt-6 pt-4 border-t border-zinc-200 dark:border-zinc-800 flex items-center justify-between text-xs">
+            <div>
+              <span class="text-zinc-500 dark:text-zinc-400">Completed Sessions:</span>
+              <span id="timer-sessions-count" class="ml-1 font-mono font-semibold text-zinc-900 dark:text-white">0</span>
+            </div>
+            <button id="timer-log-complete-btn" class="text-indigo-500 hover:text-indigo-400 font-medium underline underline-offset-2">
+              + Log Done
+            </button>
+          </div>
+        </div>
+      </div>
+
+      <!-- Quick Action Next-Up Card -->
+      <div class="rounded-2xl border border-indigo-500/25 bg-gradient-to-r from-indigo-500/10 via-purple-500/5 to-emerald-500/10 p-5 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
+        <div>
+          <div class="flex items-center gap-2">
+            <span class="px-2 py-0.5 rounded-md text-[11px] font-mono font-semibold bg-indigo-500 text-white">ACTIVE PHASE</span>
+            <h3 id="next-up-title" class="text-sm sm:text-base font-semibold text-zinc-900 dark:text-white">Pre-Dec 31 Execution Sprint (Dec 23 – Dec 31, 2026)</h3>
+          </div>
+          <p id="next-up-desc" class="text-xs sm:text-sm text-zinc-600 dark:text-zinc-300 mt-1">
+            Complete your local JDK 25 + Docker + PostgreSQL setup, solve 15 foundational DSA problems, and push your Virtual Threads benchmark before Jan 1.
+          </p>
+        </div>
+        <button id="jump-active-btn" class="px-4 py-2.5 rounded-xl text-xs sm:text-sm font-semibold bg-zinc-900 dark:bg-white text-white dark:text-zinc-900 hover:opacity-90 transition whitespace-nowrap shadow-sm">
+          Open Active Sprint →
+        </button>
+      </div>
+    </section>
+
+    <!-- ===================================================================== -->
+    <!-- VIEW 2: PRE-DEC 31 SPRINT (DEC 23 – DEC 31, 2026)                     -->
+    <!-- ===================================================================== -->
+    <section id="view-sprint" class="hidden space-y-6">
+      <!-- Live Target Banner -->
+      <div class="rounded-2xl border border-amber-500/30 bg-gradient-to-r from-amber-500/10 via-orange-500/5 to-emerald-500/10 p-6">
+        <div class="flex flex-col md:flex-row md:items-center justify-between gap-4">
+          <div>
+            <div class="flex items-center gap-2 flex-wrap">
+              <span class="px-2.5 py-0.5 rounded-full text-xs font-mono font-semibold bg-amber-500/20 text-amber-600 dark:text-amber-300 border border-amber-500/30">
+                🎯 TARGET DEADLINE: DECEMBER 31, 2026 • 11:59 PM
+              </span>
+              <span id="sprint-countdown-pill" class="px-2.5 py-0.5 rounded-full text-xs font-mono font-medium bg-zinc-900/10 dark:bg-white/10">
+                9-Day Execution Sprint
+              </span>
+            </div>
+            <h2 class="text-xl sm:text-2xl font-bold mt-2 text-zinc-900 dark:text-white">
+              Pre-Dec 31 Sprint: Environment, Modern Java 25 &amp; 15 DSA Problems
+            </h2>
+            <p class="text-xs sm:text-sm text-zinc-600 dark:text-zinc-300 mt-1 max-w-3xl">
+              Clear every setup task, push 2 Java repositories, and solve 15 foundational Arrays, Hashing, Two Pointers &amp; Sliding Window problems so you start January 1 directly on Spring Boot 4.2.1.
+            </p>
+          </div>
+
+          <div class="bg-white/80 dark:bg-surface-900/90 border border-zinc-200 dark:border-zinc-800 rounded-2xl p-4 min-w-[200px] text-center">
+            <div class="text-xs font-mono text-zinc-500 dark:text-zinc-400">SPRINT COMPLETION</div>
+            <div id="sprint-banner-pct" class="text-3xl font-bold font-mono text-emerald-500 mt-1">0%</div>
+            <div id="sprint-banner-sub" class="text-xs text-zinc-500 dark:text-zinc-400 mt-0.5">0 of 24 items done</div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Sprint Sub-Filter & Category Summary -->
+      <div class="grid grid-cols-1 md:grid-cols-3 gap-4" id="sprint-category-cards">
+        <!-- Populated dynamically -->
+      </div>
+
+      <!-- 4 Time Windows Timeline -->
+      <div id="sprint-windows-container" class="space-y-5">
+        <!-- Populated dynamically -->
+      </div>
+    </section>
+
+    <!-- ===================================================================== -->
+    <!-- VIEW 3: 24-WEEK MASTER ROADMAP (MONTHS 1–6)                           -->
+    <!-- ===================================================================== -->
+    <section id="view-roadmap" class="hidden space-y-6">
+      <!-- Filter & Search Controls -->
+      <div class="rounded-2xl border border-zinc-200 dark:border-zinc-800 bg-white dark:bg-surface-900 p-4 sm:p-5 space-y-4">
+        <div class="flex flex-col lg:flex-row lg:items-center justify-between gap-4">
+          <!-- Month Filter Pills -->
+          <div class="flex items-center gap-1.5 overflow-x-auto pb-1 no-scrollbar" id="month-filters">
+            <button data-month="all" class="month-pill px-3 py-1.5 rounded-xl text-xs font-semibold transition">All 24 Weeks</button>
+            <button data-month="1" class="month-pill px-3 py-1.5 rounded-xl text-xs font-semibold transition">M1: Java 25 &amp; SQL</button>
+            <button data-month="2" class="month-pill px-3 py-1.5 rounded-xl text-xs font-semibold transition">M2: Spring Boot 4.2</button>
+            <button data-month="3" class="month-pill px-3 py-1.5 rounded-xl text-xs font-semibold transition">M3: Spring AI 2.1 &amp; MCP</button>
+            <button data-month="4" class="month-pill px-3 py-1.5 rounded-xl text-xs font-semibold transition">M4: Docker, CI/CD &amp; AWS</button>
+            <button data-month="5" class="month-pill px-3 py-1.5 rounded-xl text-xs font-semibold transition">M5: Guardrails &amp; Redis</button>
+            <button data-month="6" class="month-pill px-3 py-1.5 rounded-xl text-xs font-semibold transition">M6: Revision &amp; Hiring</button>
+          </div>
+
+          <!-- Status Filter & Search -->
+          <div class="flex items-center gap-2 flex-wrap sm:flex-nowrap">
+            <select id="roadmap-status-filter" class="px-3 py-2 rounded-xl text-xs font-medium border border-zinc-200 dark:border-zinc-800 bg-zinc-50 dark:bg-surface-850 text-zinc-800 dark:text-zinc-200 focus:outline-none focus:ring-2 focus:ring-indigo-500">
+              <option value="all">Status: All Weeks</option>
+              <option value="incomplete">Incomplete Only</option>
+              <option value="completed">Completed Only</option>
+            </select>
+
+            <div class="relative flex-1 sm:w-56">
+              <input type="text" id="roadmap-search" placeholder="Search DSA or tech..." class="w-full pl-8 pr-3 py-2 rounded-xl text-xs border border-zinc-200 dark:border-zinc-800 bg-zinc-50 dark:bg-surface-850 text-zinc-900 dark:text-zinc-100 placeholder-zinc-400 focus:outline-none focus:ring-2 focus:ring-indigo-500" />
+              <svg class="w-3.5 h-3.5 text-zinc-400 absolute left-2.5 top-2.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z"/></svg>
+            </div>
+
+            <button id="expand-all-weeks-btn" class="px-3 py-2 rounded-xl text-xs font-medium border border-zinc-200 dark:border-zinc-800 hover:bg-zinc-100 dark:hover:bg-surface-800 transition whitespace-nowrap">
+              Expand All
+            </button>
+          </div>
+        </div>
+      </div>
+
+      <!-- Weeks List Container -->
+      <div id="weeks-container" class="space-y-4">
+        <!-- Dynamically rendered Week 1..24 cards -->
+      </div>
+    </section>
+
+    <!-- ===================================================================== -->
+    <!-- VIEW 4: FLAGSHIP CAPSTONE & TOP 1% CHECKLIST                          -->
+    <!-- ===================================================================== -->
+    <section id="view-capstone" class="hidden space-y-6">
+      <div class="rounded-2xl border border-indigo-500/30 bg-gradient-to-br from-indigo-500/10 via-surface-900/5 to-emerald-500/10 p-6">
+        <div class="flex flex-col md:flex-row md:items-center justify-between gap-4">
+          <div>
+            <span class="px-2.5 py-0.5 rounded-md text-xs font-mono font-semibold bg-indigo-500/15 text-indigo-500 dark:text-indigo-400">
+              PRODUCTION-GRADE SYSTEM ARCHITECTURE
+            </span>
+            <h2 class="text-xl sm:text-2xl font-bold mt-2 text-zinc-900 dark:text-white">
+              Flagship Capstone &amp; Top 1% Hiring Readiness Audit
+            </h2>
+            <p class="text-xs sm:text-sm text-zinc-600 dark:text-zinc-300 mt-1 max-w-3xl">
+              Build one verifiable, cloud-deployed enterprise system instead of four tutorial toys. Checking off every architectural pillar and hiring artifact below puts your profile ahead of 99% of entry-level applicants.
+            </p>
+          </div>
+          <div class="bg-white/80 dark:bg-surface-900/90 border border-zinc-200 dark:border-zinc-800 rounded-2xl p-4 min-w-[200px] text-center">
+            <div class="text-xs font-mono text-zinc-500 dark:text-zinc-400">TOP 1% READINESS</div>
+            <div id="capstone-pct" class="text-3xl font-bold font-mono text-indigo-500 mt-1">0%</div>
+            <div id="capstone-sub" class="text-xs text-zinc-500 dark:text-zinc-400 mt-0.5">0 of 16 verified</div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Capstone Architecture & Hiring Audit Grid -->
+      <div class="grid grid-cols-1 lg:grid-cols-2 gap-6" id="capstone-sections-container">
+        <!-- Dynamically populated -->
+      </div>
+    </section>
+
+  </main>
+
+  <script>
+    /**
+     * ============================================================================
+     * DATA MODEL: PRE-DEC 31 SPRINT, 24-WEEK ROADMAP & TOP 1% CAPSTONE
+     * ============================================================================
+     */
+
+    const SPRINT_WINDOWS = [
+      {
+        id: "win-1",
+        days: "Days 1–2 (Dec 23 – Dec 24)",
+        title: "Core Toolchain & Spring Boot 4.2.1 Verification",
+        badge: "Setup + Arrays",
+        items: [
+          {
+            id: "sp-env-1",
+            category: "Environment & Setup",
+            pillar: "java",
+            type: "milestone",
+            label: "Install JDK 25 LTS (or JDK 21 LTS), IntelliJ IDEA, Git & Docker Desktop",
+            detail: "Verify `java -version`, `mvn -version`, and `docker --version` cleanly in your terminal."
+          },
+          {
+            id: "sp-env-2",
+            category: "Environment & Setup",
+            pillar: "spring",
+            type: "milestone",
+            label: "Generate & compile starter Spring Boot 4.2.1 Maven project",
+            detail: "Confirm Spring Web & Spring Data JPA dependencies resolve and boot on port 8080."
+          },
+          { id: "sp-dsa-1", category: "DSA Target (15 Problems)", pillar: "dsa", type: "dsa", label: "Two Sum", detail: "Arrays & Hashing • O(n) HashMap complement lookup" },
+          { id: "sp-dsa-2", category: "DSA Target (15 Problems)", pillar: "dsa", type: "dsa", label: "Contains Duplicate", detail: "Arrays & Hashing • HashSet early exit" },
+          { id: "sp-dsa-3", category: "DSA Target (15 Problems)", pillar: "dsa", type: "dsa", label: "Valid Anagram", detail: "Arrays & Hashing • Fixed 26-int frequency array" }
+        ]
+      },
+      {
+        id: "win-2",
+        days: "Days 3–5 (Dec 25 – Dec 27)",
+        title: "Modern Java 25 Sandbox & Hashing Mastery",
+        badge: "Java 25 + Hashing",
+        items: [
+          {
+            id: "sp-dev-1",
+            category: "Java Engineering Deliverables",
+            pillar: "java",
+            type: "milestone",
+            label: "Push `modern-java-sandbox` repository to GitHub",
+            detail: "Implement immutable `Records`, `Sealed Classes`, pattern matching `switch`, `Optional`, and Stream API pipelines."
+          },
+          { id: "sp-dsa-4", category: "DSA Target (15 Problems)", pillar: "dsa", type: "dsa", label: "Group Anagrams", detail: "Hashing • Canonical char-count key mapping" },
+          { id: "sp-dsa-5", category: "DSA Target (15 Problems)", pillar: "dsa", type: "dsa", label: "Top K Frequent Elements", detail: "Hashing • Bucket sort O(n) vs PriorityQueue O(n log k)" },
+          { id: "sp-dsa-6", category: "DSA Target (15 Problems)", pillar: "dsa", type: "dsa", label: "Product of Array Except Self", detail: "Arrays • Prefix & suffix product pass in O(1) extra space" },
+          { id: "sp-dsa-7", category: "DSA Target (15 Problems)", pillar: "dsa", type: "dsa", label: "Valid Sudoku", detail: "Hashing • Bitmask or 9x9 row/col/box set validation" },
+          { id: "sp-dsa-8", category: "DSA Target (15 Problems)", pillar: "dsa", type: "dsa", label: "Longest Consecutive Sequence", detail: "Hashing • Sequence-start check in O(n) time" },
+          { id: "sp-dsa-9", category: "DSA Target (15 Problems)", pillar: "dsa", type: "dsa", label: "Subarray Sum Equals K", detail: "Hashing • Prefix-sum frequency map" }
+        ]
+      },
+      {
+        id: "win-3",
+        days: "Days 6–8 (Dec 28 – Dec 30)",
+        title: "Virtual Threads Benchmark & Two Pointers / Sliding Window",
+        badge: "Concurrency + Pointers",
+        items: [
+          {
+            id: "sp-dev-2",
+            category: "Java Engineering Deliverables",
+            pillar: "java",
+            type: "milestone",
+            label: "Build & push Virtual Threads vs. Fixed Thread Pool benchmark",
+            detail: "Simulate 1,000 concurrent I/O calls using `Executors.newVirtualThreadPerTaskExecutor()` and `CompletableFuture`; record throughput & latency in README."
+          },
+          { id: "sp-dsa-10", category: "DSA Target (15 Problems)", pillar: "dsa", type: "dsa", label: "Valid Palindrome", detail: "Two Pointers • In-place alphanumeric left/right convergence" },
+          { id: "sp-dsa-11", category: "DSA Target (15 Problems)", pillar: "dsa", type: "dsa", label: "Two Sum II - Input Array Is Sorted", detail: "Two Pointers • O(1) space sorted convergence" },
+          { id: "sp-dsa-12", category: "DSA Target (15 Problems)", pillar: "dsa", type: "dsa", label: "3Sum", detail: "Two Pointers • Sort + duplicate-skipping triplet search" },
+          { id: "sp-dsa-13", category: "DSA Target (15 Problems)", pillar: "dsa", type: "dsa", label: "Container With Most Water", detail: "Two Pointers • Greedy shorter-wall inward shift" },
+          { id: "sp-dsa-14", category: "DSA Target (15 Problems)", pillar: "dsa", type: "dsa", label: "Best Time to Buy and Sell Stock", detail: "Sliding Window • Running minimum price tracker" },
+          { id: "sp-dsa-15", category: "DSA Target (15 Problems)", pillar: "dsa", type: "dsa", label: "Longest Substring Without Repeating Characters", detail: "Sliding Window • Dynamic left-bound jump map" }
+        ]
+      },
+      {
+        id: "win-4",
+        days: "Day 9 (Dec 31, 2026)",
+        title: "PostgreSQL pgvector Docker Spin-Up & Year-End Blind Revision",
+        badge: "DB Ready + Audit",
+        items: [
+          {
+            id: "sp-env-3",
+            category: "Environment & Setup",
+            pillar: "data",
+            type: "milestone",
+            label: "Run PostgreSQL 17 with `pgvector` locally via Docker Compose",
+            detail: "Start `pgvector/pgvector:pg17`, execute `CREATE EXTENSION IF NOT EXISTS vector;`, and connect via DBeaver/pgAdmin."
+          },
+          {
+            id: "sp-rev-1",
+            category: "DSA Target (15 Problems)",
+            pillar: "dsa",
+            type: "milestone",
+            label: "Dec 31 Blind Revision: Re-solve your 3 hardest problems from scratch",
+            detail: "Zero autocomplete or solution peeking; verify clean edge-case handling before Jan 1."
+          }
+        ]
+      }
+    ];
+
+    const WEEKS_DATA = [
+      // MONTH 1
+      {
+        week: 1, month: 1, monthName: "Month 1: Modern Java 25 & SQL",
+        title: "Arrays, Hashing & Modern Java 25 Constructs",
+        pillar: "java",
+        dsa: [
+          "Two Sum", "Contains Duplicate", "Valid Anagram", "Group Anagrams",
+          "Top K Frequent Elements", "Encode and Decode Strings", "Product of Array Except Self",
+          "Valid Sudoku", "Longest Consecutive Sequence", "Subarray Sum Equals K",
+          "Majority Element II", "First Missing Positive"
+        ],
+        deliverable: {
+          title: "Modern Java 25 Domain Modeling & Stream Pipeline Suite",
+          criteria: "Build a multi-module Maven project refactoring legacy boilerplate into Java 25 Records, Sealed interfaces, Pattern Matching switch expressions, and parallel Stream collectors with unit tests."
+        }
+      },
+      {
+        week: 2, month: 1, monthName: "Month 1: Modern Java 25 & SQL",
+        title: "Two Pointers, Sliding Window & Virtual Threads Concurrency",
+        pillar: "java",
+        dsa: [
+          "Valid Palindrome", "Two Sum II", "3Sum", "Container With Most Water",
+          "Trapping Rain Water (Two-Pointer)", "Best Time to Buy and Sell Stock",
+          "Longest Substring Without Repeating Characters", "Longest Repeating Character Replacement",
+          "Permutation in String", "Minimum Window Substring", "Sliding Window Maximum",
+          "Max Consecutive Ones III"
+        ],
+        deliverable: {
+          title: "High-Concurrency I/O Benchmark (Platform vs. Virtual Threads)",
+          criteria: "Benchmark 10,000 simulated downstream HTTP/DB calls comparing fixed ThreadPoolExecutor, CompletableFuture, and Java 25 Virtual Threads; publish latency & memory charts in GitHub README."
+        }
+      },
+      {
+        week: 3, month: 1, monthName: "Month 1: Modern Java 25 & SQL",
+        title: "Binary Search, Monotonic Stack & Advanced PostgreSQL",
+        pillar: "data",
+        dsa: [
+          "Binary Search", "Search a 2D Matrix", "Koko Eating Bananas",
+          "Find Minimum in Rotated Sorted Array", "Search in Rotated Sorted Array",
+          "Time Based Key-Value Store", "Valid Parentheses", "Min Stack",
+          "Evaluate Reverse Polish Notation", "Generate Parentheses", "Daily Temperatures",
+          "Largest Rectangle in Histogram"
+        ],
+        deliverable: {
+          title: "PostgreSQL Query Optimization & Execution Plan Lab",
+          criteria: "Design a normalized 5-table FinTech ledger schema; write 20 queries using CTEs, RANK()/ROW_NUMBER() window functions, and composite B-Tree indexes verified with EXPLAIN ANALYZE."
+        }
+      },
+      {
+        week: 4, month: 1, monthName: "Month 1: Modern Java 25 & SQL",
+        title: "Linked Lists, LRU Cache & HikariCP ACID Service",
+        pillar: "data",
+        dsa: [
+          "Reverse Linked List", "Merge Two Sorted Lists", "Linked List Cycle",
+          "Reorder List", "Remove Nth Node From End of List", "Copy List with Random Pointer",
+          "Add Two Numbers", "Find the Duplicate Number", "LRU Cache",
+          "Merge K Sorted Lists"
+        ],
+        deliverable: {
+          title: "Pure Java 25 + HikariCP Connection-Pooled Transaction Engine",
+          criteria: "Build a pure JDBC/HikariCP service implementing pessimistic/optimistic locking, ACID rollbacks on ledger transfers, and prepared-statement batch inserts."
+        }
+      },
+
+      // MONTH 2
+      {
+        week: 5, month: 2, monthName: "Month 2: Spring Boot 4.2 & Security",
+        title: "Binary Trees & Spring Boot 4.2.1 REST Architecture",
+        pillar: "spring",
+        dsa: [
+          "Invert Binary Tree", "Maximum Depth of Binary Tree", "Diameter of Binary Tree",
+          "Balanced Binary Tree", "Same Tree", "Subtree of Another Tree",
+          "Binary Tree Level Order Traversal", "Binary Tree Right Side View",
+          "Count Good Nodes in Binary Tree", "Path Sum III", "Symmetric Tree",
+          "Maximum Width of Binary Tree"
+        ],
+        deliverable: {
+          title: "Production Spring Boot 4.2.1 REST API Core",
+          criteria: "Bootstrap a Spring Boot 4.2.1 service with versioned REST endpoints, Java Record DTOs, Jakarta Bean Validation, idempotency keys, and standardized RFC 9457 ProblemDetail error handling via @RestControllerAdvice."
+        }
+      },
+      {
+        week: 6, month: 2, monthName: "Month 2: Spring Boot 4.2 & Security",
+        title: "Binary Search Trees & JPA N+1 Query Elimination",
+        pillar: "spring",
+        dsa: [
+          "Lowest Common Ancestor of a BST", "Validate Binary Search Tree",
+          "Kth Smallest Element in a BST", "Construct Binary Tree from Preorder and Inorder",
+          "Binary Tree Maximum Path Sum", "Serialize and Deserialize Binary Tree",
+          "Convert Sorted Array to BST", "Delete Node in a BST", "Inorder Successor in BST",
+          "Recover Binary Search Tree"
+        ],
+        deliverable: {
+          title: "Spring Data JPA + PostgreSQL Performance & N+1 Audit",
+          criteria: "Connect Spring Data JPA to PostgreSQL with Flyway migrations; reproduce an N+1 query bottleneck in logs and eliminate it using @EntityGraph, JOIN FETCH, and DTO projections."
+        }
+      },
+      {
+        week: 7, month: 2, monthName: "Month 2: Spring Boot 4.2 & Security",
+        title: "Heaps / Priority Queues & Spring Security JWT/RBAC",
+        pillar: "spring",
+        dsa: [
+          "Kth Largest Element in a Stream", "Last Stone Weight", "K Closest Points to Origin",
+          "Kth Largest Element in an Array", "Task Scheduler", "Design Twitter",
+          "Find Median from Data Stream", "Reorganize String", "IPO",
+          "Smallest Range Covering Elements from K Lists"
+        ],
+        deliverable: {
+          title: "Stateless Spring Security 7 + JWT Access/Refresh Auth",
+          criteria: "Implement BCrypt password hashing, short-lived JWT access tokens, rotating refresh tokens, method-level @PreAuthorize RBAC (ADMIN, USER), and CORS security headers."
+        }
+      },
+      {
+        week: 8, month: 2, monthName: "Month 2: Spring Boot 4.2 & Security",
+        title: "Backtracking & Testcontainers Integration Suite",
+        pillar: "spring",
+        dsa: [
+          "Subsets", "Combination Sum", "Combination Sum II", "Permutations",
+          "Subsets II", "Word Search", "Palindrome Partitioning",
+          "Letter Combinations of a Phone Number", "N-Queens", "Restore IP Addresses"
+        ],
+        deliverable: {
+          title: "JUnit 5, Mockito & Real PostgreSQL Testcontainers Suite",
+          criteria: "Achieve >80% service-layer test coverage using JUnit 5/Mockito plus full end-to-end API integration tests spinning up real PostgreSQL via Testcontainers and live SpringDoc OpenAPI docs."
+        }
+      },
+
+      // MONTH 3
+      {
+        week: 9, month: 3, monthName: "Month 3: Spring AI 2.1, RAG & MCP",
+        title: "Graphs (BFS/DFS) & Spring AI 2.1 ChatClient + Structured Records",
+        pillar: "ai",
+        dsa: [
+          "Number of Islands", "Max Area of Island", "Clone Graph",
+          "Walls and Gates", "Rotting Oranges", "Pacific Atlantic Water Flow",
+          "Surrounded Regions", "Word Ladder", "Open the Lock",
+          "Shortest Path in Binary Matrix", "Keys and Rooms", "Flood Fill"
+        ],
+        deliverable: {
+          title: "Spring AI 2.1.0 Fluent ChatClient & Typed Record Outputs",
+          criteria: "Integrate Spring AI 2.1.0 into your Spring Boot app with streaming SSE responses and deterministic structured outputs mapped directly to validated Java Records via .entity()."
+        }
+      },
+      {
+        week: 10, month: 3, monthName: "Month 3: Spring AI 2.1, RAG & MCP",
+        title: "Topological Sort, Shortest Paths & pgvector ETL Pipeline",
+        pillar: "ai",
+        dsa: [
+          "Course Schedule", "Course Schedule II", "Graph Valid Tree",
+          "Number of Connected Components", "Redundant Connection", "Alien Dictionary",
+          "Network Delay Time", "Cheapest Flights Within K Stops",
+          "Swim in Rising Water", "Min Cost to Connect All Points"
+        ],
+        deliverable: {
+          title: "PostgreSQL pgvector Document Ingestion & Embedding Pipeline",
+          criteria: "Build an asynchronous document ingestion endpoint using Spring AI Tika/PDF readers, TokenTextSplitter, embedding models, and HNSW vector indexing in PostgreSQL pgvector."
+        }
+      },
+      {
+        week: 11, month: 3, monthName: "Month 3: Spring AI 2.1, RAG & MCP",
+        title: "Tries, Intervals & Spring AI RAG + Memory Advisors",
+        pillar: "ai",
+        dsa: [
+          "Implement Trie (Prefix Tree)", "Design Add and Search Words Data Structure",
+          "Word Search II", "Insert Interval", "Merge Intervals",
+          "Non-overlapping Intervals", "Meeting Rooms", "Meeting Rooms II",
+          "Minimum Interval to Include Each Query", "Replace Words"
+        ],
+        deliverable: {
+          title: "Stateful RAG Endpoint with QuestionAnswer & ChatMemory Advisors",
+          criteria: "Wire up QuestionAnswerAdvisor with metadata filtering and PostgreSQL-backed MessageChatMemoryAdvisor so users can ask multi-turn grounded questions over uploaded PDFs with source citations."
+        }
+      },
+      {
+        week: 12, month: 3, monthName: "Month 3: Spring AI 2.1, RAG & MCP",
+        title: "1D Dynamic Programming & Spring AI Tool Calling + MCP",
+        pillar: "ai",
+        dsa: [
+          "Climbing Stairs", "Min Cost Climbing Stairs", "House Robber",
+          "House Robber II", "Longest Palindromic Substring", "Palindromic Substrings",
+          "Decode Ways", "Coin Change", "Maximum Product Subarray",
+          "Word Break", "Longest Increasing Subsequence", "Partition Equal Subset Sum"
+        ],
+        deliverable: {
+          title: "Safe Tool Calling & Model Context Protocol (MCP) Server/Client",
+          criteria: "Expose read/write Spring Boot service methods as @Tool functions and an MCP server endpoint with user confirmation guardrails and strict parameter validation."
+        }
+      },
+
+      // MONTH 4
+      {
+        week: 13, month: 4, monthName: "Month 4: Docker, CI/CD & AWS",
+        title: "2D Dynamic Programming & Multi-Stage Docker + Compose",
+        pillar: "devops",
+        dsa: [
+          "Unique Paths", "Unique Paths II", "Longest Common Subsequence",
+          "Best Time to Buy and Sell Stock with Cooldown", "Coin Change II",
+          "Target Sum", "Interleaving String", "Edit Distance",
+          "Distinct Subsequences", "Burst Balloons"
+        ],
+        deliverable: {
+          title: "Optimized Multi-Stage Dockerfile & Full-Stack Docker Compose",
+          criteria: "Create a layered, non-root Eclipse Temurin JRE 25 Dockerfile (<220MB) and a docker-compose.yml orchestrating Spring Boot, PostgreSQL (pgvector), and Redis with healthchecks."
+        }
+      },
+      {
+        week: 14, month: 4, monthName: "Month 4: Docker, CI/CD & AWS",
+        title: "Greedy Algorithms & GitHub Actions Automated CI/CD",
+        pillar: "devops",
+        dsa: [
+          "Maximum Subarray", "Jump Game", "Jump Game II", "Gas Station",
+          "Hand of Straights", "Merge Triplets to Form Target Triplet",
+          "Partition Labels", "Valid Parenthesis String", "Candy",
+          "Non-decreasing Array"
+        ],
+        deliverable: {
+          title: "GitHub Actions Test, Container Build & ECR Push Pipeline",
+          criteria: "Configure a GitHub Actions workflow that runs JUnit + Testcontainers on every pull request, scans dependencies, builds the Docker image, and pushes tagged releases to Docker Hub / Amazon ECR."
+        }
+      },
+      {
+        week: 15, month: 4, monthName: "Month 4: Docker, CI/CD & AWS",
+        title: "Bit Manipulation, Matrix Math & AWS Core Infrastructure",
+        pillar: "cloud",
+        dsa: [
+          "Single Number", "Number of 1 Bits", "Counting Bits", "Reverse Bits",
+          "Missing Number", "Sum of Two Integers", "Reverse Integer",
+          "Rotate Image", "Spiral Matrix", "Set Matrix Zeroes"
+        ],
+        deliverable: {
+          title: "AWS IAM, VPC, RDS PostgreSQL & S3 Storage Provisioning",
+          criteria: "Configure least-privilege IAM roles (zero hardcoded AWS keys), private-subnet RDS PostgreSQL with pgvector, and an encrypted S3 bucket for raw document uploads."
+        }
+      },
+      {
+        week: 16, month: 4, monthName: "Month 4: Docker, CI/CD & AWS",
+        title: "Timed Mixed-Medium Drills & Live AWS ECS Fargate Deployment",
+        pillar: "cloud",
+        dsa: [
+          "Timed Drill 1: Random Array + Map Medium", "Timed Drill 2: Random Two-Pointer Medium",
+          "Timed Drill 3: Random Sliding Window Medium", "Timed Drill 4: Random Stack Medium",
+          "Timed Drill 5: Random Binary Search Medium", "Timed Drill 6: Random Tree DFS Medium",
+          "Timed Drill 7: Random Heap Medium", "Timed Drill 8: Random Graph BFS Medium",
+          "Timed Drill 9: Random Intervals Medium", "Timed Drill 10: Random 1D DP Medium",
+          "Timed Drill 11: Random Backtracking Medium", "Timed Drill 12: Random Linked List Medium"
+        ],
+        deliverable: {
+          title: "Live HTTPS Cloud Deployment on AWS ECS Fargate / EC2",
+          criteria: "Deploy your containerized Spring Boot + Spring AI service to AWS behind an Application Load Balancer with HTTPS, AWS Secrets Manager injection, and a live public Swagger URL."
+        }
+      },
+
+      // MONTH 5
+      {
+        week: 17, month: 5, monthName: "Month 5: Guardrails, Caching & Observability",
+        title: "Hard Tree/Graph Patterns & Redis Semantic Cache + Rate Limiting",
+        pillar: "data",
+        dsa: [
+          "Word Ladder II", "Alien Dictionary (Full Edge Cases)",
+          "Serialize and Deserialize Binary Tree (BFS/DFS)", "Binary Tree Maximum Path Sum",
+          "Critical Connections in a Network (Tarjan)", "Reconstruct Itinerary",
+          "Swim in Rising Water", "Shortest Path Visiting All Nodes"
+        ],
+        deliverable: {
+          title: "Redis Semantic Response Caching & Token-Bucket Rate Limiter",
+          criteria: "Integrate Spring Data Redis to cache repeated RAG/LLM prompts (cutting latency & API cost by >70%) and enforce per-user sliding-window rate limits."
+        }
+      },
+      {
+        week: 18, month: 5, monthName: "Month 5: Guardrails, Caching & Observability",
+        title: "Hard DP/Heap Patterns & Deterministic AI Guardrails + Evals",
+        pillar: "ai",
+        dsa: [
+          "Trapping Rain Water", "Median of Two Sorted Arrays",
+          "Regular Expression Matching", "Wildcard Matching",
+          "Edit Distance (Space Optimized)", "Minimum Window Substring (Optimal)",
+          "Merge K Sorted Lists", "Largest Rectangle in Histogram"
+        ],
+        deliverable: {
+          title: "SafeGuardAdvisor, Fallback Circuit Breakers & Spring AI Evals",
+          criteria: "Implement prompt-injection filtering via SafeGuardAdvisor, Resilience4j timeouts/fallbacks for LLM outages, and automated Spring AI Evaluator tests measuring groundedness & relevancy."
+        }
+      },
+      {
+        week: 19, month: 5, monthName: "Month 5: Guardrails, Caching & Observability",
+        title: "Top 50 Company-Tagged Set A & Observability / Token FinOps",
+        pillar: "cloud",
+        dsa: [
+          "LRU Cache (Thread-Safe Variant)", "LFU Cache", "Design In-Memory File System",
+          "Hit Counter", "Logger Rate Limiter", "Find Median from Data Stream",
+          "Meeting Rooms II", "Word Break II", "Basic Calculator II",
+          "Subarray Sum Equals K", "Next Permutation", "Trapping Rain Water"
+        ],
+        deliverable: {
+          title: "Spring Boot Actuator, Micrometer, CloudWatch & Token Telemetry",
+          criteria: "Expose Actuator health/metrics endpoints, log structured JSON correlation IDs, and track p95 API latency, JVM GC pauses, and LLM prompt/completion token usage per request."
+        }
+      },
+      {
+        week: 20, month: 5, monthName: "Month 5: Guardrails, Caching & Observability",
+        title: "Top 50 Company-Tagged Set B & Flagship Portfolio Showcase",
+        pillar: "devops",
+        dsa: [
+          "Merge Intervals", "Course Schedule II", "Number of Islands",
+          "Kth Largest Element in an Array", "Longest Substring Without Repeating Characters",
+          "3Sum", "Product of Array Except Self", "Search in Rotated Sorted Array",
+          "Coin Change", "Lowest Common Ancestor of a Binary Tree",
+          "Validate Binary Search Tree", "Rotting Oranges"
+        ],
+        deliverable: {
+          title: "Publication-Grade README, Architecture Diagram & 2-Min Demo",
+          criteria: "Publish an Excalidraw/Mermaid system architecture diagram, k6/JMeter p95 load-test benchmarks, trade-off notes, and a 2-minute video walkthrough of your live AWS deployment."
+        }
+      },
+
+      // MONTH 6
+      {
+        week: 21, month: 6, monthName: "Month 6: Revision & Hiring",
+        title: "30-Problem Blind Mistake Re-Solve & 1-Page Engineering Resume",
+        pillar: "java",
+        dsa: [
+          "Blind Re-Solve Batch 1 (5 Missed Array/Hashing Problems)",
+          "Blind Re-Solve Batch 2 (5 Missed Two-Pointer/Window Problems)",
+          "Blind Re-Solve Batch 3 (5 Missed Binary Search/Stack Problems)",
+          "Blind Re-Solve Batch 4 (5 Missed Tree/Heap Problems)",
+          "Blind Re-Solve Batch 5 (5 Missed Graph/Backtracking Problems)",
+          "Blind Re-Solve Batch 6 (5 Missed Dynamic Programming Problems)",
+          "Quantitative & Logical Aptitude Mock Test 1",
+          "Quantitative & Logical Aptitude Mock Test 2"
+        ],
+        deliverable: {
+          title: "ATS-Optimized 1-Page Resume with Quantified Cloud & AI Metrics",
+          criteria: "Craft a crisp 1-page resume featuring live GitHub/AWS links and quantified bullet points (p95 latency, Redis cache hit rate, Testcontainers coverage, and Spring AI RAG pipeline)."
+        }
+      },
+      {
+        week: 22, month: 6, monthName: "Month 6: Revision & Hiring",
+        title: "90-Minute Online Assessment Simulations & JVM/SQL Internals",
+        pillar: "data",
+        dsa: [
+          "Full OA Simulation #1 (2 Medium/Hard DSA + 10 Java/SQL MCQs)",
+          "Full OA Simulation #2 (2 Medium/Hard DSA + 10 Java/SQL MCQs)",
+          "Full OA Simulation #3 (2 Medium/Hard DSA + 10 Java/SQL MCQs)",
+          "Core Java Internals Drill: HashMap, ConcurrentHashMap & G1/ZGC",
+          "SQL Internals Drill: ACID Isolation Levels, Deadlocks & MVCC"
+        ],
+        deliverable: {
+          title: "Core Java, Concurrency & Database Internals Cheat-Sheet",
+          criteria: "Document concise, interview-ready explanations for JVM memory layout, Virtual Threads carrier pinning, HashMap treeification, Spring Bean lifecycle, and SQL isolation anomalies."
+        }
+      },
+      {
+        week: 23, month: 6, monthName: "Month 6: Revision & Hiring",
+        title: "Think-Aloud DSA Drills & System Design Deep-Dive Rehearsals",
+        pillar: "cloud",
+        dsa: [
+          "Think-Aloud Medium #1 (Complexity & Edge-Case Narration)",
+          "Think-Aloud Medium #2 (Complexity & Edge-Case Narration)",
+          "Think-Aloud Medium #3 (Complexity & Edge-Case Narration)",
+          "Think-Aloud Medium #4 (Complexity & Edge-Case Narration)",
+          "Think-Aloud Medium #5 (Complexity & Edge-Case Narration)",
+          "Think-Aloud Medium #6 (Complexity & Edge-Case Narration)",
+          "Think-Aloud Medium #7 (Complexity & Edge-Case Narration)",
+          "Think-Aloud Medium #8 (Complexity & Edge-Case Narration)",
+          "Think-Aloud Medium #9 (Complexity & Edge-Case Narration)",
+          "Think-Aloud Medium #10 (Complexity & Edge-Case Narration)"
+        ],
+        deliverable: {
+          title: "3 Mock System Design & Flagship Architecture Walkthroughs",
+          criteria: "Rehearse defending how your Spring Boot + Spring AI system handles hallucination guardrails, pgvector index scaling, Redis cache invalidation, and zero-downtime ECS deploys."
+        }
+      },
+      {
+        week: 24, month: 6, monthName: "Month 6: Revision & Hiring",
+        title: "Daily Warm-Up & Targeted SDE-1 / Java Backend Applications",
+        pillar: "spring",
+        dsa: [
+          "Day 1 Warm-Up: 2 High-Frequency Mediums",
+          "Day 2 Warm-Up: 2 High-Frequency Mediums",
+          "Day 3 Warm-Up: 2 High-Frequency Mediums",
+          "Day 4 Warm-Up: 2 High-Frequency Mediums",
+          "Day 5 Warm-Up: 2 High-Frequency Mediums",
+          "Day 6 Warm-Up: 2 High-Frequency Mediums"
+        ],
+        deliverable: {
+          title: "Targeted Referral & Application Pipeline (Product Firms & GCCs)",
+          criteria: "Submit 30+ tailored applications and LinkedIn referral requests for SDE-1, Java Backend Developer, and Graduate Engineer roles with your live demo link attached."
+        }
+      }
+    ];
+
+    const CAPSTONE_SECTIONS = [
+      {
+        id: "cap-arch",
+        title: "Flagship Production Architecture Checklist",
+        subtitle: "Every component required in your single end-to-end Cloud-Native Java & AI repository",
+        items: [
+          { id: "cap-1", pillar: "java", label: "Java 25 LTS & Virtual Threads", detail: "Non-blocking concurrent execution for external LLM and vector DB I/O calls." },
+          { id: "cap-2", pillar: "spring", label: "Spring Boot 4.2.1 REST + JWT / OAuth2 Security", detail: "Stateless role-based access control, validation, and RFC 9457 error responses." },
+          { id: "cap-3", pillar: "ai", label: "Spring AI 2.1.0 ChatClient & Structured Java Records", detail: "Deterministic JSON-to-Record mapping via .entity() with strict bean validation." },
+          { id: "cap-4", pillar: "ai", label: "Spring AI Advisors & Safe MCP Tool Calling", detail: "QuestionAnswerAdvisor, MessageChatMemoryAdvisor, SafeGuardAdvisor, and validated MCP tools." },
+          { id: "cap-5", pillar: "data", label: "PostgreSQL + pgvector RAG Ingestion Pipeline", detail: "Chunked document embeddings with HNSW indexing and metadata filtering." },
+          { id: "cap-6", pillar: "data", label: "Redis Semantic Cache & Rate Limiting", detail: "Sub-10ms cached answers for repeated queries + token-bucket abuse protection." },
+          { id: "cap-7", pillar: "spring", label: "JUnit 5, Mockito & Testcontainers Suite", detail: "Automated integration tests running against real ephemeral PostgreSQL/Redis containers." },
+          { id: "cap-8", pillar: "devops", label: "Multi-Stage Dockerfile & GitHub Actions CI/CD", detail: "Automated test gate, image build, and container registry push on every main merge." },
+          { id: "cap-9", pillar: "cloud", label: "AWS ECS Fargate + RDS + S3 + IAM Deployment", detail: "Least-privilege IAM roles, Secrets Manager, private RDS, and live HTTPS ALB endpoint." },
+          { id: "cap-10", pillar: "cloud", label: "Actuator + CloudWatch p95 Latency & Token FinOps", detail: "Structured logging tracking p95 response latency and per-user LLM token consumption." }
+        ]
+      },
+      {
+        id: "cap-hire",
+        title: "Top 1% Hiring & Interview Readiness Audit",
+        subtitle: "Concrete proof artifacts that separate you from 99% of freshers",
+        items: [
+          { id: "hire-1", pillar: "dsa", label: "150–200+ Curated DSA Problems Solved in Java", detail: "Confident pattern recognition across Arrays, Trees, Graphs, Heaps, and Dynamic Programming." },
+          { id: "hire-2", pillar: "spring", label: "Documented JPA N+1 Query Fix & SQL Indexing Benchmark", detail: "Before/after Hibernate SQL query count and EXPLAIN ANALYZE latency comparison." },
+          { id: "hire-3", pillar: "ai", label: "Automated Spring AI Evaluator Accuracy Report", detail: "Measured retrieval relevancy & hallucination guardrails documented in your repository." },
+          { id: "hire-4", pillar: "cloud", label: "Live Public HTTPS API & Swagger/OpenAPI Link", detail: "Zero 'works on my machine'—interviewers can test endpoints directly in browser." },
+          { id: "hire-5", pillar: "devops", label: "Clean System Architecture Diagram in README.md", detail: "Visual request flow showing Spring Security, Redis cache, pgvector RAG, and AWS services." },
+          { id: "hire-6", pillar: "devops", label: "2-Minute End-to-End Video Walkthrough Recorded", detail: "Crisp screen recording demonstrating live RAG queries, tool calling, and CloudWatch metrics." }
+        ]
+      }
+    ];
+
+    const PILLARS_META = [
+      { id: "java", name: "Modern Java 25 LTS", desc: "Records, Sealed, Streams, Virtual Threads", color: "bg-amber-500", text: "text-amber-500" },
+      { id: "spring", name: "Spring Boot 4.2 & Security", desc: "REST, JPA N+1 Fixes, JWT, Testcontainers", color: "bg-emerald-500", text: "text-emerald-500" },
+      { id: "ai", name: "Spring AI 2.1 (RAG & MCP)", desc: "ChatClient, Advisors, Tool Calling, Evals", color: "bg-indigo-500", text: "text-indigo-500" },
+      { id: "data", name: "PostgreSQL (pgvector) & Redis", desc: "SQL Indexing, HNSW Vectors, Semantic Cache", color: "bg-cyan-500", text: "text-cyan-500" },
+      { id: "devops", name: "Docker & GitHub Actions", desc: "Multi-Stage Builds, Compose, CI/CD Pipelines", color: "bg-purple-500", text: "text-purple-500" },
+      { id: "cloud", name: "AWS & Observability", desc: "ECS Fargate, RDS, S3, IAM, CloudWatch", color: "bg-rose-500", text: "text-rose-500" }
+    ];
+
+    /**
+     * ============================================================================
+     * STATE MANAGEMENT & LOCALSTORAGE PERSISTENCE
+     * ============================================================================
+     */
+    const STORAGE_KEY = "cloud_native_java_ai_tracker_v1";
+
+    const defaultState = {
+      activeTab: "overview",
+      theme: "dark",
+      checked: {},          // { [itemId]: true }
+      repoUrls: {},         // { [weekNumber]: "https://github.com/..." }
+      weekNotes: {},        // { [weekNumber]: "..." }
+      expandedWeeks: { 1: true },
+      monthFilter: "all",
+      statusFilter: "all",
+      searchQuery: "",
+      streak: 1,
+      lastActiveDate: new Date().toISOString().slice(0, 10),
+      timer: {
+        mode: "dsa",        // "dsa" (90m) | "build" (120m)
+        secondsLeft: 90 * 60,
+        sessionsCompleted: 0
+      }
+    };
+
+    let state = loadState();
+    let timerInterval = null;
+    let isTimerRunning = false;
+
+    function loadState() {
+      try {
+        const raw = localStorage.getItem(STORAGE_KEY);
+        if (!raw) return structuredClone(defaultState);
+        const parsed = JSON.parse(raw);
+        return {
+          ...structuredClone(defaultState),
+          ...parsed,
+          timer: { ...defaultState.timer, ...(parsed.timer || {}) }
+        };
+      } catch (e) {
+        console.error("Failed to load state:", e);
+        return structuredClone(defaultState);
+      }
+    }
+
+    function saveState(showFeedback = false) {
+      try {
+        updateStreakOnActivity();
+        localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+        if (showFeedback) showToast("Progress saved locally");
+      } catch (e) {
+        console.error("Failed to save state:", e);
+      }
+    }
+
+    function updateStreakOnActivity() {
+      const today = new Date().toISOString().slice(0, 10);
+      if (state.lastActiveDate !== today) {
+        const yesterday = new Date(Date.now() - 86400000).toISOString().slice(0, 10);
+        if (state.lastActiveDate === yesterday) {
+          state.streak = (state.streak || 1) + 1;
+        } else {
+          state.streak = 1;
+        }
+        state.lastActiveDate = today;
+      }
+    }
+
+    function showToast(message, isError = false) {
+      const toast = document.getElementById("toast");
+      const msg = document.getElementById("toast-msg");
+      const dot = document.getElementById("toast-dot");
+      msg.textContent = message;
+      dot.className = `w-2.5 h-2.5 rounded-full ${isError ? "bg-rose-500" : "bg-emerald-500"}`;
+      toast.classList.remove("hidden");
+      requestAnimationFrame(() => {
+        toast.classList.remove("translate-y-2", "opacity-0");
+      });
+      clearTimeout(window.__toastTimer);
+      window.__toastTimer = setTimeout(() => {
+        toast.classList.add("translate-y-2", "opacity-0");
+        setTimeout(() => toast.classList.add("hidden"), 300);
+      }, 2400);
+    }
+
+    /**
+     * ============================================================================
+     * METRICS COMPUTATION ENGINE
+     * ============================================================================
+     */
+    function computeMetrics() {
+      // 1. Sprint items
+      const allSprintItems = SPRINT_WINDOWS.flatMap(w => w.items);
+      const sprintDone = allSprintItems.filter(i => state.checked[i.id]).length;
+      const sprintCoreMilestones = allSprintItems.filter(i => i.type === "milestone");
+      const sprintCoreDone = sprintCoreMilestones.filter(i => state.checked[i.id]).length;
+      const sprintDsaItems = allSprintItems.filter(i => i.type === "dsa");
+      const sprintDsaDone = sprintDsaItems.filter(i => state.checked[i.id]).length;
+
+      // 2. Weekly items
+      let roadmapDsaTotal = 0;
+      let roadmapDsaDone = 0;
+      let deliverablesDone = 0;
+
+      WEEKS_DATA.forEach(w => {
+        w.dsa.forEach((_, idx) => {
+          roadmapDsaTotal++;
+          if (state.checked[`w${w.week}-dsa-${idx}`]) roadmapDsaDone++;
+        });
+        if (state.checked[`w${w.week}-deliv`]) deliverablesDone++;
+      });
+
+      // 3. Capstone items
+      const allCapstoneItems = CAPSTONE_SECTIONS.flatMap(s => s.items);
+      const capstoneDone = allCapstoneItems.filter(i => state.checked[i.id]).length;
+
+      // Totals
+      const totalDsa = sprintDsaItems.length + roadmapDsaTotal;
+      const doneDsa = sprintDsaDone + roadmapDsaDone;
+
+      const totalTasks = allSprintItems.length + roadmapDsaTotal + WEEKS_DATA.length + allCapstoneItems.length;
+      const doneTasks = sprintDone + roadmapDsaDone + deliverablesDone + capstoneDone;
+      const overallPct = totalTasks > 0 ? Math.round((doneTasks / totalTasks) * 100) : 0;
+
+      // Pillar breakdown
+      const pillarStats = {};
+      PILLARS_META.forEach(p => {
+        pillarStats[p.id] = { total: 0, done: 0 };
+      });
+
+      allSprintItems.forEach(item => {
+        if (pillarStats[item.pillar]) {
+          pillarStats[item.pillar].total++;
+          if (state.checked[item.id]) pillarStats[item.pillar].done++;
+        }
+      });
+
+      WEEKS_DATA.forEach(w => {
+        if (pillarStats[w.pillar]) {
+          pillarStats[w.pillar].total++;
+          if (state.checked[`w${w.week}-deliv`]) pillarStats[w.pillar].done++;
+        }
+      });
+
+      allCapstoneItems.forEach(item => {
+        if (pillarStats[item.pillar]) {
+          pillarStats[item.pillar].total++;
+          if (state.checked[item.id]) pillarStats[item.pillar].done++;
+        }
+      });
+
+      return {
+        allSprintItems,
+        sprintDone,
+        sprintCoreTotal: sprintCoreMilestones.length,
+        sprintCoreDone,
+        totalDsa,
+        doneDsa,
+        deliverablesDone,
+        totalDeliverables: WEEKS_DATA.length,
+        capstoneDone,
+        totalCapstone: allCapstoneItems.length,
+        totalTasks,
+        doneTasks,
+        overallPct,
+        pillarStats
+      };
+    }
+
+    /**
+     * ============================================================================
+     * RENDERING FUNCTIONS
+     * ============================================================================
+     */
+    function applyTheme() {
+      const html = document.documentElement;
+      if (state.theme === "dark") {
+        html.classList.add("dark");
+      } else {
+        html.classList.remove("dark");
+      }
+    }
+
+    function renderNavigation() {
+      document.querySelectorAll(".nav-tab").forEach(btn => {
+        const isActive = btn.dataset.tab === state.activeTab;
+        if (isActive) {
+          btn.className = "nav-tab px-3.5 py-2 rounded-xl text-xs sm:text-sm font-semibold whitespace-nowrap transition flex items-center gap-2 bg-zinc-900 text-white dark:bg-white dark:text-zinc-900 shadow-sm";
+        } else {
+          btn.className = "nav-tab px-3.5 py-2 rounded-xl text-xs sm:text-sm font-medium whitespace-nowrap transition flex items-center gap-2 text-zinc-600 dark:text-zinc-400 hover:bg-zinc-100 dark:hover:bg-surface-850 hover:text-zinc-900 dark:hover:text-zinc-100";
+        }
+      });
+
+      ["overview", "sprint", "roadmap", "capstone"].forEach(tab => {
+        const el = document.getElementById(`view-${tab}`);
+        if (el) el.classList.toggle("hidden", state.activeTab !== tab);
+      });
+    }
+
+    function renderOverview(metrics) {
+      document.getElementById("header-streak").textContent = `${state.streak || 1}d streak`;
+      document.getElementById("nav-sprint-badge").textContent = `${metrics.sprintDone}/${metrics.allSprintItems.length}`;
+      document.getElementById("nav-roadmap-badge").textContent = `${metrics.deliverablesDone}/${metrics.totalDeliverables}`;
+
+      // KPIs
+      document.getElementById("kpi-overall-pct").textContent = `${metrics.overallPct}%`;
+      document.getElementById("kpi-overall-sub").textContent = `${metrics.doneTasks} / ${metrics.totalTasks} items`;
+      document.getElementById("kpi-overall-bar").style.width = `${metrics.overallPct}%`;
+
+      document.getElementById("kpi-dsa-count").textContent = metrics.doneDsa;
+      document.getElementById("kpi-dsa-total").textContent = `/ ${metrics.totalDsa} curated`;
+      const dsaPct = metrics.totalDsa ? Math.round((metrics.doneDsa / metrics.totalDsa) * 100) : 0;
+      document.getElementById("kpi-dsa-bar").style.width = `${dsaPct}%`;
+
+      document.getElementById("kpi-deliverables-count").textContent = metrics.deliverablesDone;
+      const delivPct = Math.round((metrics.deliverablesDone / metrics.totalDeliverables) * 100);
+      document.getElementById("kpi-deliverables-bar").style.width = `${delivPct}%`;
+
+      document.getElementById("kpi-sprint-count").textContent = metrics.sprintCoreDone;
+      document.getElementById("kpi-sprint-total").textContent = `/ ${metrics.sprintCoreTotal} core milestones`;
+      const sprintCorePct = Math.round((metrics.sprintCoreDone / metrics.sprintCoreTotal) * 100);
+      document.getElementById("kpi-sprint-bar").style.width = `${sprintCorePct}%`;
+
+      // Pillar Matrix
+      const matrixContainer = document.getElementById("pillar-matrix");
+      matrixContainer.innerHTML = PILLARS_META.map(p => {
+        const stat = metrics.pillarStats[p.id] || { total: 1, done: 0 };
+        const pct = stat.total > 0 ? Math.round((stat.done / stat.total) * 100) : 0;
+        return `
+          <div class="p-4 rounded-xl border border-zinc-200/80 dark:border-zinc-800 bg-zinc-50/70 dark:bg-surface-850/70">
+            <div class="flex items-center justify-between gap-2">
+              <span class="text-sm font-semibold text-zinc-900 dark:text-zinc-100">${p.name}</span>
+              <span class="text-xs font-mono font-bold ${p.text}">${pct}%</span>
+            </div>
+            <p class="text-[11px] text-zinc-500 dark:text-zinc-400 mt-0.5">${p.desc}</p>
+            <div class="mt-3 w-full h-1.5 rounded-full bg-zinc-200 dark:bg-surface-700 overflow-hidden">
+              <div class="h-full ${p.color} rounded-full transition-all duration-500" style="width: ${pct}%"></div>
+            </div>
+            <div class="mt-1.5 text-[11px] font-mono text-zinc-500 dark:text-zinc-400 text-right">
+              ${stat.done} / ${stat.total} milestones
+            </div>
+          </div>
+        `;
+      }).join("");
+
+      // Update Active Phase Banner
+      const nextWeek = WEEKS_DATA.find(w => !state.checked[`w${w.week}-deliv`]);
+      if (metrics.sprintDone < metrics.allSprintItems.length) {
+        document.getElementById("next-up-title").textContent = "Pre-Dec 31 Execution Sprint (Dec 23 – Dec 31, 2026)";
+        document.getElementById("next-up-desc").textContent = `You have completed ${metrics.sprintDone} of ${metrics.allSprintItems.length} sprint items. Finish your setup, 15 DSA problems, and Virtual Threads benchmark before Dec 31.`;
+        document.getElementById("jump-active-btn").textContent = "Open Pre-Dec 31 Sprint →";
+        document.getElementById("jump-active-btn").onclick = () => switchTab("sprint");
+      } else if (nextWeek) {
+        document.getElementById("next-up-title").textContent = `Week ${nextWeek.week}: ${nextWeek.title}`;
+        document.getElementById("next-up-desc").textContent = `Sunday Deliverable: ${nextWeek.deliverable.title}`;
+        document.getElementById("jump-active-btn").textContent = `Jump to Week ${nextWeek.week} →`;
+        document.getElementById("jump-active-btn").onclick = () => {
+          state.expandedWeeks[nextWeek.week] = true;
+          state.monthFilter = String(nextWeek.month);
+          switchTab("roadmap");
+        };
+      } else {
+        document.getElementById("next-up-title").textContent = "All 24 Weeks Complete — Ready for SDE-1 & AI Backend Offers!";
+        document.getElementById("next-up-desc").textContent = "Verify every item in your Top 1% Capstone & Hiring Readiness Audit.";
+        document.getElementById("jump-active-btn").textContent = "Open Top 1% Audit →";
+        document.getElementById("jump-active-btn").onclick = () => switchTab("capstone");
+      }
+    }
+
+    function renderSprint(metrics) {
+      const sprintPct = Math.round((metrics.sprintDone / metrics.allSprintItems.length) * 100);
+      document.getElementById("sprint-banner-pct").textContent = `${sprintPct}%`;
+      document.getElementById("sprint-banner-sub").textContent = `${metrics.sprintDone} of ${metrics.allSprintItems.length} items done`;
+
+      // Category Summary Cards
+      const categories = [
+        { name: "Environment & Setup", color: "indigo", icon: "⚙️" },
+        { name: "Java Engineering Deliverables", color: "emerald", icon: "☕" },
+        { name: "DSA Target (15 Problems)", color: "amber", icon: "⚡" }
+      ];
+
+      document.getElementById("sprint-category-cards").innerHTML = categories.map(cat => {
+        const items = metrics.allSprintItems.filter(i => i.category === cat.name);
+        const done = items.filter(i => state.checked[i.id]).length;
+        const pct = Math.round((done / items.length) * 100);
+        return `
+          <div class="rounded-2xl border border-zinc-200 dark:border-zinc-800 bg-white dark:bg-surface-900 p-4">
+            <div class="flex items-center justify-between">
+              <span class="text-xs font-semibold text-zinc-700 dark:text-zinc-200">${cat.icon} ${cat.name}</span>
+              <span class="text-xs font-mono font-bold text-${cat.color}-500">${done}/${items.length}</span>
+            </div>
+            <div class="mt-2.5 w-full h-1.5 rounded-full bg-zinc-100 dark:bg-surface-800 overflow-hidden">
+              <div class="h-full bg-${cat.color}-500 rounded-full transition-all duration-300" style="width: ${pct}%"></div>
+            </div>
+          </div>
+        `;
+      }).join("");
+
+      // Time Windows
+      const container = document.getElementById("sprint-windows-container");
+      container.innerHTML = SPRINT_WINDOWS.map(win => {
+        const winDone = win.items.filter(i => state.checked[i.id]).length;
+        const isWinComplete = winDone === win.items.length;
+
+        return `
+          <div class="rounded-2xl border ${isWinComplete ? "border-emerald-500/40" : "border-zinc-200 dark:border-zinc-800"} bg-white dark:bg-surface-900 overflow-hidden shadow-sm">
+            <div class="px-5 py-4 border-b border-zinc-200/80 dark:border-zinc-800/80 flex flex-wrap items-center justify-between gap-2 bg-zinc-50/60 dark:bg-surface-850/60">
+              <div>
+                <div class="flex items-center gap-2">
+                  <span class="text-xs font-mono font-semibold text-amber-600 dark:text-amber-400">${win.days}</span>
+                  <span class="px-2 py-0.5 rounded-md text-[11px] font-mono bg-zinc-200/70 dark:bg-surface-800 text-zinc-700 dark:text-zinc-300">${win.badge}</span>
+                </div>
+                <h3 class="text-base font-bold text-zinc-900 dark:text-white mt-0.5">${win.title}</h3>
+              </div>
+              <span class="px-3 py-1 rounded-xl text-xs font-mono font-semibold ${isWinComplete ? "bg-emerald-500/15 text-emerald-500" : "bg-zinc-100 dark:bg-surface-800 text-zinc-600 dark:text-zinc-300"}">
+                ${winDone} / ${win.items.length} Completed
+              </span>
+            </div>
+
+            <div class="divide-y divide-zinc-100 dark:divide-zinc-800/70">
+              ${win.items.map(item => {
+                const checked = !!state.checked[item.id];
+                const isDsa = item.type === "dsa";
+                return `
+                  <label class="flex items-start gap-3.5 px-5 py-3.5 hover:bg-zinc-50 dark:hover:bg-surface-850/50 cursor-pointer transition">
+                    <input type="checkbox" data-check-id="${item.id}" ${checked ? "checked" : ""} class="mt-1 w-4 h-4 rounded border-zinc-300 dark:border-zinc-700 cursor-pointer" />
+                    <div class="flex-1 min-w-0">
+                      <div class="flex flex-wrap items-center gap-2">
+                        <span class="text-sm font-medium ${checked ? "line-through text-zinc-400 dark:text-zinc-500" : "text-zinc-900 dark:text-zinc-100"}">
+                          ${item.label}
+                        </span>
+                        <span class="px-2 py-0.5 rounded text-[10px] font-mono ${isDsa ? "bg-amber-500/10 text-amber-600 dark:text-amber-400" : "bg-indigo-500/10 text-indigo-600 dark:text-indigo-400"}">
+                          ${isDsa ? "DSA" : item.category}
+                        </span>
+                      </div>
+                      <p class="text-xs text-zinc-500 dark:text-zinc-400 mt-0.5">${item.detail}</p>
+                    </div>
+                  </label>
+                `;
+              }).join("")}
+            </div>
+          </div>
+        `;
+      }).join("");
+    }
+
+    function renderRoadmap() {
+      // Update Month Pills UI
+      document.querySelectorAll(".month-pill").forEach(pill => {
+        const active = pill.dataset.month === String(state.monthFilter);
+        pill.className = active
+          ? "month-pill px-3 py-1.5 rounded-xl text-xs font-semibold transition bg-indigo-600 text-white shadow-sm whitespace-nowrap"
+          : "month-pill px-3 py-1.5 rounded-xl text-xs font-medium transition bg-zinc-100 dark:bg-surface-850 text-zinc-600 dark:text-zinc-400 hover:text-zinc-900 dark:hover:text-white whitespace-nowrap";
+      });
+
+      const query = (state.searchQuery || "").trim().toLowerCase();
+
+      const filteredWeeks = WEEKS_DATA.filter(w => {
+        if (state.monthFilter !== "all" && String(w.month) !== String(state.monthFilter)) return false;
+
+        const dsaDone = w.dsa.filter((_, idx) => state.checked[`w${w.week}-dsa-${idx}`]).length;
+        const delivDone = !!state.checked[`w${w.week}-deliv`];
+        const isComplete = dsaDone === w.dsa.length && delivDone;
+
+        if (state.statusFilter === "completed" && !isComplete) return false;
+        if (state.statusFilter === "incomplete" && isComplete) return false;
+
+        if (query) {
+          const haystack = `${w.title} ${w.monthName} ${w.deliverable.title} ${w.deliverable.criteria} ${w.dsa.join(" ")}`.toLowerCase();
+          if (!haystack.includes(query)) return false;
+        }
+        return true;
+      });
+
+      const container = document.getElementById("weeks-container");
+      if (filteredWeeks.length === 0) {
+        container.innerHTML = `
+          <div class="rounded-2xl border border-zinc-200 dark:border-zinc-800 bg-white dark:bg-surface-900 p-10 text-center">
+            <p class="text-sm font-medium text-zinc-600 dark:text-zinc-400">No weeks match your current filter or search query.</p>
+          </div>
+        `;
+        return;
+      }
+
+      container.innerHTML = filteredWeeks.map(w => {
+        const dsaDone = w.dsa.filter((_, idx) => state.checked[`w${w.week}-dsa-${idx}`]).length;
+        const delivDone = !!state.checked[`w${w.week}-deliv`];
+        const totalWeekItems = w.dsa.length + 1;
+        const doneWeekItems = dsaDone + (delivDone ? 1 : 0);
+        const weekPct = Math.round((doneWeekItems / totalWeekItems) * 100);
+        const isExpanded = !!state.expandedWeeks[w.week];
+        const repoUrl = state.repoUrls[w.week] || "";
+        const notes = state.weekNotes[w.week] || "";
+
+        return `
+          <div class="rounded-2xl border ${weekPct === 100 ? "border-emerald-500/40" : "border-zinc-200 dark:border-zinc-800"} bg-white dark:bg-surface-900 overflow-hidden shadow-sm transition">
+            <!-- Week Header (Click to Expand/Collapse) -->
+            <div data-toggle-week="${w.week}" class="px-5 py-4 cursor-pointer hover:bg-zinc-50/80 dark:hover:bg-surface-850/60 transition flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+              <div class="flex items-start sm:items-center gap-3">
+                <span class="px-2.5 py-1 rounded-xl text-xs font-mono font-bold ${weekPct === 100 ? "bg-emerald-500 text-white" : "bg-indigo-500/10 text-indigo-600 dark:text-indigo-400 border border-indigo-500/20"}">
+                  W${String(w.week).padStart(2, "0")}
+                </span>
+                <div>
+                  <div class="flex items-center gap-2 flex-wrap">
+                    <span class="text-[11px] font-mono text-zinc-500 dark:text-zinc-400">${w.monthName}</span>
+                    ${delivDone ? '<span class="px-1.5 py-0.5 rounded text-[10px] font-mono bg-emerald-500/15 text-emerald-500">✓ Sunday Shipped</span>' : ""}
+                  </div>
+                  <h3 class="text-sm sm:text-base font-bold text-zinc-900 dark:text-white mt-0.5">${w.title}</h3>
+                </div>
+              </div>
+
+              <div class="flex items-center gap-4 self-end sm:self-center">
+                <div class="text-right">
+                  <div class="text-xs font-mono font-semibold text-zinc-700 dark:text-zinc-300">
+                    ${dsaDone}/${w.dsa.length} DSA • ${weekPct}%
+                  </div>
+                  <div class="w-28 h-1.5 rounded-full bg-zinc-200 dark:bg-surface-800 mt-1 overflow-hidden">
+                    <div class="h-full ${weekPct === 100 ? "bg-emerald-500" : "bg-indigo-500"} rounded-full transition-all" style="width: ${weekPct}%"></div>
+                  </div>
+                </div>
+                <svg class="w-4 h-4 text-zinc-400 transform transition-transform ${isExpanded ? "rotate-180" : ""}" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                  <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7"/>
+                </svg>
+              </div>
+            </div>
+
+            <!-- Collapsible Body -->
+            <div class="${isExpanded ? "block" : "hidden"} border-t border-zinc-200/80 dark:border-zinc-800/80 p-5 space-y-5 bg-zinc-50/40 dark:bg-surface-950/40">
+              
+              <!-- Sunday Engineering Deliverable Box -->
+              <div class="rounded-xl border ${delivDone ? "border-emerald-500/40 bg-emerald-500/5" : "border-indigo-500/25 bg-indigo-500/5"} p-4 space-y-3">
+                <label class="flex items-start gap-3 cursor-pointer">
+                  <input type="checkbox" data-check-id="w${w.week}-deliv" ${delivDone ? "checked" : ""} class="mt-1 w-4 h-4 rounded cursor-pointer" />
+                  <div class="flex-1">
+                    <div class="flex items-center gap-2 flex-wrap">
+                      <span class="px-2 py-0.5 rounded text-[10px] font-mono font-bold uppercase bg-indigo-500 text-white">Sunday Deliverable</span>
+                      <span class="text-sm font-bold ${delivDone ? "line-through text-zinc-400" : "text-zinc-900 dark:text-white"}">
+                        ${w.deliverable.title}
+                      </span>
+                    </div>
+                    <p class="text-xs text-zinc-600 dark:text-zinc-300 mt-1.5 leading-relaxed">
+                      ${w.deliverable.criteria}
+                    </p>
+                  </div>
+                </label>
+
+                <!-- GitHub Repo / PR URL + Engineering Notes -->
+                <div class="grid grid-cols-1 md:grid-cols-2 gap-3 pt-2 border-t border-zinc-200/60 dark:border-zinc-800/60">
+                  <div>
+                    <label class="block text-[11px] font-mono text-zinc-500 dark:text-zinc-400 mb-1">GitHub Repo / Commit / Live URL</label>
+                    <div class="flex items-center gap-1.5">
+                      <input type="url" data-repo-week="${w.week}" value="${escapeHtml(repoUrl)}" placeholder="https://github.com/username/repo" class="flex-1 px-3 py-1.5 rounded-lg text-xs font-mono border border-zinc-200 dark:border-zinc-800 bg-white dark:bg-surface-900 text-zinc-900 dark:text-zinc-100 focus:outline-none focus:ring-2 focus:ring-indigo-500" />
+                      ${repoUrl ? `<a href="${escapeHtml(repoUrl)}" target="_blank" rel="noopener noreferrer" class="px-2.5 py-1.5 rounded-lg text-xs font-mono bg-zinc-200 dark:bg-surface-800 hover:opacity-80">↗</a>` : ""}
+                    </div>
+                  </div>
+                  <div>
+                    <label class="block text-[11px] font-mono text-zinc-500 dark:text-zinc-400 mb-1">Engineering &amp; Complexity Notes</label>
+                    <textarea rows="1" data-note-week="${w.week}" placeholder="Key takeaways, edge cases, or benchmark numbers..." class="w-full px-3 py-1.5 rounded-lg text-xs border border-zinc-200 dark:border-zinc-800 bg-white dark:bg-surface-900 text-zinc-900 dark:text-zinc-100 focus:outline-none focus:ring-2 focus:ring-indigo-500">${escapeHtml(notes)}</textarea>
+                  </div>
+                </div>
+              </div>
+
+              <!-- Curated DSA Problems Grid -->
+              <div>
+                <div class="flex items-center justify-between mb-2.5">
+                  <h4 class="text-xs font-mono font-semibold uppercase tracking-wider text-zinc-500 dark:text-zinc-400">
+                    Curated DSA Targets (${dsaDone} / ${w.dsa.length} Solved)
+                  </h4>
+                  <button data-mark-week-dsa="${w.week}" class="text-xs font-medium text-indigo-500 hover:text-indigo-400">
+                    ${dsaDone === w.dsa.length ? "Uncheck All DSA" : "Check All DSA"}
+                  </button>
+                </div>
+                <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2">
+                  ${w.dsa.map((prob, idx) => {
+                    const pid = `w${w.week}-dsa-${idx}`;
+                    const pChecked = !!state.checked[pid];
+                    return `
+                      <label class="flex items-center gap-2.5 px-3 py-2 rounded-xl border ${pChecked ? "border-emerald-500/30 bg-emerald-500/5" : "border-zinc-200/80 dark:border-zinc-800 bg-white dark:bg-surface-900"} hover:border-indigo-500/40 cursor-pointer transition">
+                        <input type="checkbox" data-check-id="${pid}" ${pChecked ? "checked" : ""} class="w-3.5 h-3.5 rounded cursor-pointer" />
+                        <span class="text-xs font-medium truncate ${pChecked ? "line-through text-zinc-400 dark:text-zinc-500" : "text-zinc-800 dark:text-zinc-200"}" title="${escapeHtml(prob)}">
+                          ${prob}
+                        </span>
+                      </label>
+                    `;
+                  }).join("")}
+                </div>
+              </div>
+
+            </div>
+          </div>
+        `;
+      }).join("");
+    }
+
+    function renderCapstone(metrics) {
+      const capPct = Math.round((metrics.capstoneDone / metrics.totalCapstone) * 100);
+      document.getElementById("capstone-pct").textContent = `${capPct}%`;
+      document.getElementById("capstone-sub").textContent = `${metrics.capstoneDone} of ${metrics.totalCapstone} verified`;
+
+      const container = document.getElementById("capstone-sections-container");
+      container.innerHTML = CAPSTONE_SECTIONS.map(sec => {
+        const doneCount = sec.items.filter(i => state.checked[i.id]).length;
+        return `
+          <div class="rounded-2xl border border-zinc-200 dark:border-zinc-800 bg-white dark:bg-surface-900 overflow-hidden shadow-sm">
+            <div class="px-5 py-4 border-b border-zinc-200 dark:border-zinc-800 bg-zinc-50/60 dark:bg-surface-850/60 flex items-center justify-between gap-2">
+              <div>
+                <h3 class="text-base font-bold text-zinc-900 dark:text-white">${sec.title}</h3>
+                <p class="text-xs text-zinc-500 dark:text-zinc-400 mt-0.5">${sec.subtitle}</p>
+              </div>
+              <span class="px-2.5 py-1 rounded-xl text-xs font-mono font-bold bg-indigo-500/10 text-indigo-500">
+                ${doneCount}/${sec.items.length}
+              </span>
+            </div>
+            <div class="divide-y divide-zinc-100 dark:divide-zinc-800/80">
+              ${sec.items.map(item => {
+                const checked = !!state.checked[item.id];
+                return `
+                  <label class="flex items-start gap-3.5 px-5 py-4 hover:bg-zinc-50 dark:hover:bg-surface-850/50 cursor-pointer transition">
+                    <input type="checkbox" data-check-id="${item.id}" ${checked ? "checked" : ""} class="mt-1 w-4 h-4 rounded cursor-pointer" />
+                    <div class="flex-1">
+                      <div class="text-sm font-semibold ${checked ? "line-through text-zinc-400 dark:text-zinc-500" : "text-zinc-900 dark:text-zinc-100"}">
+                        ${item.label}
+                      </div>
+                      <p class="text-xs text-zinc-500 dark:text-zinc-400 mt-0.5">${item.detail}</p>
+                    </div>
+                  </label>
+                `;
+              }).join("")}
+            </div>
+          </div>
+        `;
+      }).join("");
+    }
+
+    function renderTimerUI() {
+      const mins = Math.floor(state.timer.secondsLeft / 60);
+      const secs = state.timer.secondsLeft % 60;
+      document.getElementById("timer-display").textContent =
+        `${String(mins).padStart(2, "0")}:${String(secs).padStart(2, "0")}`;
+      document.getElementById("timer-sessions-count").textContent = state.timer.sessionsCompleted || 0;
+
+      const isDsa = state.timer.mode === "dsa";
+      document.getElementById("timer-label").textContent = isDsa
+        ? "MODE: 90-MIN TIMED DSA PROBLEM SOLVING"
+        : "MODE: 120-MIN HANDS-ON JAVA / SPRING / AWS BUILD";
+
+      const dsaBtn = document.getElementById("timer-mode-dsa");
+      const buildBtn = document.getElementById("timer-mode-build");
+      if (isDsa) {
+        dsaBtn.className = "py-2 px-3 rounded-lg text-xs font-semibold transition bg-white dark:bg-surface-700 text-zinc-900 dark:text-white shadow-sm";
+        buildBtn.className = "py-2 px-3 rounded-lg text-xs font-semibold transition text-zinc-600 dark:text-zinc-400 hover:text-zinc-900 dark:hover:text-white";
+      } else {
+        buildBtn.className = "py-2 px-3 rounded-lg text-xs font-semibold transition bg-white dark:bg-surface-700 text-zinc-900 dark:text-white shadow-sm";
+        dsaBtn.className = "py-2 px-3 rounded-lg text-xs font-semibold transition text-zinc-600 dark:text-zinc-400 hover:text-zinc-900 dark:hover:text-white";
+      }
+    }
+
+    function renderAll() {
+      applyTheme();
+      renderNavigation();
+      const metrics = computeMetrics();
+      renderOverview(metrics);
+      renderSprint(metrics);
+      renderRoadmap();
+      renderCapstone(metrics);
+      renderTimerUI();
+    }
+
+    function switchTab(tab) {
+      state.activeTab = tab;
+      saveState(false);
+      renderNavigation();
+    }
+
+    function escapeHtml(str) {
+      return String(str || "")
+        .replace(/&/g, "&amp;")
+        .replace(/</g, "&lt;")
+        .replace(/>/g, "&gt;")
+        .replace(/"/g, "&quot;");
+    }
+
+    /**
+     * ============================================================================
+     * EVENT LISTENERS & TIMER LOGIC
+     * ============================================================================
+     */
+    document.addEventListener("DOMContentLoaded", () => {
+      // Tab switching
+      document.querySelectorAll(".nav-tab").forEach(btn => {
+        btn.addEventListener("click", () => switchTab(btn.dataset.tab));
+      });
+
+      // Theme toggle
+      document.getElementById("theme-toggle").addEventListener("click", () => {
+        state.theme = state.theme === "dark" ? "light" : "dark";
+        saveState(false);
+        applyTheme();
+      });
+
+      // Delegated checkbox toggling across entire app
+      document.body.addEventListener("change", (e) => {
+        const checkId = e.target.dataset.checkId;
+        if (checkId) {
+          if (e.target.checked) {
+            state.checked[checkId] = true;
+          } else {
+            delete state.checked[checkId];
+          }
+          saveState(true);
+          renderAll();
+        }
+      });
+
+      // Delegated click actions (Expand/collapse weeks, Check all DSA in week)
+      document.body.addEventListener("click", (e) => {
+        const toggleWeekBtn = e.target.closest("[data-toggle-week]");
+        if (toggleWeekBtn) {
+          const wNum = Number(toggleWeekBtn.dataset.toggleWeek);
+          state.expandedWeeks[wNum] = !state.expandedWeeks[wNum];
+          saveState(false);
+          renderRoadmap();
+          return;
+        }
+
+        const markWeekDsaBtn = e.target.closest("[data-mark-week-dsa]");
+        if (markWeekDsaBtn) {
+          const wNum = Number(markWeekDsaBtn.dataset.markWeekDsa);
+          const weekObj = WEEKS_DATA.find(w => w.week === wNum);
+          if (weekObj) {
+            const allDone = weekObj.dsa.every((_, idx) => state.checked[`w${wNum}-dsa-${idx}`]);
+            weekObj.dsa.forEach((_, idx) => {
+              const id = `w${wNum}-dsa-${idx}`;
+              if (allDone) delete state.checked[id];
+              else state.checked[id] = true;
+            });
+            saveState(true);
+            renderAll();
+          }
+        }
+      });
+
+      // Delegated input persistence for Repo URLs and Notes
+      document.body.addEventListener("input", (e) => {
+        if (e.target.dataset.repoWeek) {
+          state.repoUrls[e.target.dataset.repoWeek] = e.target.value;
+          saveState(false);
+        }
+        if (e.target.dataset.noteWeek) {
+          state.weekNotes[e.target.dataset.noteWeek] = e.target.value;
+          saveState(false);
+        }
+      });
+
+      // Roadmap filters
+      document.querySelectorAll(".month-pill").forEach(pill => {
+        pill.addEventListener("click", () => {
+          state.monthFilter = pill.dataset.month;
+          saveState(false);
+          renderRoadmap();
+        });
+      });
+
+      document.getElementById("roadmap-status-filter").addEventListener("change", (e) => {
+        state.statusFilter = e.target.value;
+        saveState(false);
+        renderRoadmap();
+      });
+
+      document.getElementById("roadmap-search").addEventListener("input", (e) => {
+        state.searchQuery = e.target.value;
+        renderRoadmap();
+      });
+
+      document.getElementById("expand-all-weeks-btn").addEventListener("click", (e) => {
+        const anyCollapsed = WEEKS_DATA.some(w => !state.expandedWeeks[w.week]);
+        WEEKS_DATA.forEach(w => {
+          state.expandedWeeks[w.week] = anyCollapsed;
+        });
+        e.target.textContent = anyCollapsed ? "Collapse All" : "Expand All";
+        saveState(false);
+        renderRoadmap();
+      });
+
+      // Timer Controls
+      document.getElementById("timer-mode-dsa").addEventListener("click", () => {
+        clearInterval(timerInterval);
+        isTimerRunning = false;
+        state.timer.mode = "dsa";
+        state.timer.secondsLeft = 90 * 60;
+        saveState(false);
+        renderTimerUI();
+      });
+
+      document.getElementById("timer-mode-build").addEventListener("click", () => {
+        clearInterval(timerInterval);
+        isTimerRunning = false;
+        state.timer.mode = "build";
+        state.timer.secondsLeft = 120 * 60;
+        saveState(false);
+        renderTimerUI();
+      });
+
+      document.getElementById("timer-start-btn").addEventListener("click", () => {
+        if (isTimerRunning) return;
+        isTimerRunning = true;
+        timerInterval = setInterval(() => {
+          if (state.timer.secondsLeft > 0) {
+            state.timer.secondsLeft--;
+            renderTimerUI();
+          } else {
+            clearInterval(timerInterval);
+            isTimerRunning = false;
+            state.timer.sessionsCompleted = (state.timer.sessionsCompleted || 0) + 1;
+            state.timer.secondsLeft = state.timer.mode === "dsa" ? 90 * 60 : 120 * 60;
+            saveState(false);
+            renderTimerUI();
+            showToast("Focus block complete! Session logged.");
+          }
+        }, 1000);
+      });
+
+      document.getElementById("timer-pause-btn").addEventListener("click", () => {
+        clearInterval(timerInterval);
+        isTimerRunning = false;
+        saveState(false);
+      });
+
+      document.getElementById("timer-reset-btn").addEventListener("click", () => {
+        clearInterval(timerInterval);
+        isTimerRunning = false;
+        state.timer.secondsLeft = state.timer.mode === "dsa" ? 90 * 60 : 120 * 60;
+        saveState(false);
+        renderTimerUI();
+      });
+
+      document.getElementById("timer-log-complete-btn").addEventListener("click", () => {
+        state.timer.sessionsCompleted = (state.timer.sessionsCompleted || 0) + 1;
+        saveState(false);
+        renderTimerUI();
+        showToast("Focus session logged!");
+      });
+
+      // Export JSON
+      document.getElementById("export-btn").addEventListener("click", () => {
+        const blob = new Blob([JSON.stringify(state, null, 2)], { type: "application/json" });
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement("a");
+        a.href = url;
+        a.download = `java-ai-stack-tracker-${new Date().toISOString().slice(0, 10)}.json`;
+        a.click();
+        URL.revokeObjectURL(url);
+        showToast("Exported backup JSON");
+      });
+
+      // Import JSON
+      document.getElementById("import-input").addEventListener("change", (e) => {
+        const file = e.target.files[0];
+        if (!file) return;
+        const reader = new FileReader();
+        reader.onload = (ev) => {
+          try {
+            const imported = JSON.parse(ev.target.result);
+            if (!imported || typeof imported !== "object" || !imported.checked) {
+              throw new Error("Invalid tracker file");
+            }
+            state = { ...structuredClone(defaultState), ...imported };
+            saveState(false);
+            renderAll();
+            showToast("Progress restored from JSON!");
+          } catch (err) {
+            showToast("Invalid JSON backup file", true);
+          }
+        };
+        reader.readAsText(file);
+        e.target.value = "";
+      });
+
+      // Reset Modal
+      const resetModal = document.getElementById("reset-modal");
+      document.getElementById("open-reset-btn").addEventListener("click", () => {
+        resetModal.classList.remove("hidden");
+        resetModal.classList.add("flex");
+      });
+      document.getElementById("cancel-reset-btn").addEventListener("click", () => {
+        resetModal.classList.add("hidden");
+        resetModal.classList.remove("flex");
+      });
+      document.getElementById("confirm-reset-btn").addEventListener("click", () => {
+        clearInterval(timerInterval);
+        isTimerRunning = false;
+        state = structuredClone(defaultState);
+        saveState(false);
+        resetModal.classList.add("hidden");
+        resetModal.classList.remove("flex");
+        renderAll();
+        showToast("All progress reset");
+      });
+
+      // Initial render
+      renderAll();
+    });
+  </script>
+</body>
+</html>
